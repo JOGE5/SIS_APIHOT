@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\HuespedController;
 use App\Http\Controllers\Api\PlatoController;
 use App\Http\Controllers\Api\ReservacionController;
 use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\UsuarioController;
 Route::get('/estado', function () {
     return response()->json([
         'success' => true,
@@ -90,4 +90,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::delete('/platos/{plato}', [PlatoController::class, 'destroy'])
         ->middleware('role:SUPER ADMIN|ADMIN');
+    /*
+|--------------------------------------------------------------------------
+| Usuarios administrativos
+|--------------------------------------------------------------------------
+| SUPER ADMIN y ADMIN pueden gestionar usuarios.
+*/
+    Route::apiResource('usuarios', UsuarioController::class)
+    ->middleware('role:SUPER ADMIN|ADMIN')
+        ->parameters(['usuarios' => 'usuario']);
 });
