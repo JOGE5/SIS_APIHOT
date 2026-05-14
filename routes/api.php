@@ -68,6 +68,21 @@ Route::middleware('auth:sanctum')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | Reservaciones para Huésped
+    |--------------------------------------------------------------------------
+    | HUESPED puede consultar sus reservaciones, crear solicitudes y cancelar.
+    */
+    Route::get('/huesped/reservaciones', [ReservacionController::class, 'huespedIndex'])
+        ->middleware('role:HUESPED');
+
+    Route::post('/huesped/reservaciones', [ReservacionController::class, 'huespedStore'])
+        ->middleware('role:HUESPED');
+
+    Route::patch('/huesped/reservaciones/{reservacion}/cancelar', [ReservacionController::class, 'huespedCancelar'])
+        ->middleware('role:HUESPED');
+
+    /*
+    |--------------------------------------------------------------------------
     | Platos
     |--------------------------------------------------------------------------
     | SUPER ADMIN y ADMIN administran.

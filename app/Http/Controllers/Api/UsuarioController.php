@@ -24,14 +24,16 @@ class UsuarioController extends Controller
         }
 
         if ($request->filled('rol')) {
-            $query->role($request->rol);
+            $query->whereHas('roles', function ($q) use ($request) {
+                $q->where('name', $request->rol);
+            });
         }
 
         $usuarios = $query->latest()->paginate(10);
 
         $usuarios->getCollection()->transform(function ($user) {
             return [
-                'id' => $user->id,
+                'id' => $user->getKey(),
                 'name' => $user->name,
                 'email' => $user->email,
                 'estado' => $user->estado,
@@ -83,7 +85,7 @@ class UsuarioController extends Controller
             'success' => true,
             'message' => 'Usuario creado correctamente.',
             'data' => [
-                'id' => $user->id,
+                'id' => $user->getKey(),
                 'name' => $user->name,
                 'email' => $user->email,
                 'estado' => $user->estado,
@@ -104,7 +106,7 @@ class UsuarioController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'id' => $usuario->id,
+                'id' => $usuario->getKey(),
                 'name' => $usuario->name,
                 'email' => $usuario->email,
                 'estado' => $usuario->estado,
@@ -117,13 +119,30 @@ class UsuarioController extends Controller
     {
         $usuarioAutenticado = $request->user();
 
+        if ($usuarioAutenticado->getKey() === $usuario->getKey() &&
+            $request->filled('rol') &&
+            ! $usuario->hasRole($request->rol)
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No puedes cambiar tu propio rol.',
+            ], 403);
+        }
+
+        if (! $usuarioAutenticado->hasRole('SUPER ADMIN') && $usuario->hasRole('SUPER ADMIN')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No puedes modificar el rol de un SUPER ADMIN.',
+            ], 403);
+        }
+
         $rolesPermitidos = $usuarioAutenticado->hasRole('SUPER ADMIN')
             ? ['ADMIN', 'RECEPCIONISTA', 'HUESPED']
             : ['RECEPCIONISTA', 'HUESPED'];
 
         $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($usuario->id)],
+            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($usuario->getKey())],
             'password' => ['nullable', 'min:8'],
             'rol' => ['required', Rule::in($rolesPermitidos)],
         ]);
@@ -145,7 +164,7 @@ class UsuarioController extends Controller
             'success' => true,
             'message' => 'Usuario actualizado correctamente.',
             'data' => [
-                'id' => $usuario->id,
+                'id' => $usuario->getKey(),
                 'name' => $usuario->name,
                 'email' => $usuario->email,
                 'estado' => $usuario->estado,
@@ -156,6 +175,15 @@ class UsuarioController extends Controller
 
     public function destroy(User $usuario)
     {
+        $usuarioAutenticado = request()->user();
+
+        if ($usuarioAutenticado->getKey() === $usuario->getKey()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No puedes darte de baja a ti mismo.',
+            ], 403);
+        }
+
         if ($usuario->hasRole('SUPER ADMIN')) {
             return response()->json([
                 'success' => false,
